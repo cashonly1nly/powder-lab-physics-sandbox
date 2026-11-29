@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Powder Lab — a physics sandbox</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101218; color: #e8eaf0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 8px 14px; background: #171a21; border-bottom: 1px solid #2a2e3a; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: 0.5px; }
+  header h1 span { color: #ffb347; }
+  header .tagline { color: #9aa1b5; font-size: 13px; }
+  header .stats { margin-left: auto; display: flex; gap: 16px; font-size: 13px; color: #c6ccdb; }
+  header .stats b { color: #fff; font-variant-numeric: tabular-nums; }
+  #middle { flex: 1; display: flex; min-height: 0; }
+  #sidebar { width: 172px; flex: none; padding: 10px 8px; background: #14161d; border-right: 1px solid #2a2e3a; overflow-y: auto; }
+  #sidebar h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #8b91a5; margin: 8px 4px 4px; }
+  #sidebar h2:first-child { margin-top: 0; }
+  .tool { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; margin: 2px 0; background: #1d2029; border: 1px solid #2c303d; border-radius: 8px; color: #e8eaf0; font-size: 13px; cursor: pointer; text-align: left; }
+  .tool:hover { background: #262a36; }
+  .tool.active { border-color: #ffb347; background: #2c2417; }
+  .tool .swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; border: 1px solid rgba(255,255,255,0.25); }
+  .tool kbd { margin-left: auto; font-size: 11px; color: #8b91a5; background: #101218; border: 1px solid #2c303d; border-radius: 4px; padding: 1px 5px; }
+  .preset { display: block; width: 100%; padding: 5px 8px; margin: 2px 0; background: #1d2029; border: 1px solid #2c303d; border-radius: 8px; color: #dfe3ee; font-size: 13px; cursor: pointer; text-align: left; }
+  .preset:hover { background: #262a36; border-color: #ffb347; }
+  #stage { flex: 1; position: relative; min-width: 0; background: #0b0d12; display: flex; align-items: center; justify-content: center; }
+  #game { max-width: 100%; max-height: 100%; display: block; touch-action: none; cursor: crosshair; background: #10121a; }
+  #title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(8, 9, 14, 0.55); text-align: center; z-index: 5; }
+  #title.hidden { display: none; }
+  #title h2 { font-size: 44px; margin: 0; letter-spacing: 1px; }
+  #title h2 span { color: #ffb347; }
+  #title p { margin: 0; color: #c6ccdb; font-size: 15px; max-width: 520px; line-height: 1.5; }
+  #title .materials { font-size: 13px; color: #9aa1b5; }
+  #start { font-size: 17px; padding: 12px 28px; border-radius: 10px; border: 1px solid #ffb347; background: #ffb347; color: #1a1206; font-weight: 700; cursor: pointer; }
+  #start:hover { background: #ffc46b; }
+  #title-scene { font-size: 12px; color: #8b91a5; }
+  #hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #9aa1b5; background: rgba(16,18,24,0.8); padding: 4px 8px; border-radius: 6px; z-index: 4; }
+  #hint.hidden { display: none; }
+  footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 14px; background: #171a21; border-top: 1px solid #2a2e3a; font-size: 13px; }
+  footer .group { display: flex; align-items: center; gap: 6px; }
+  footer .label { color: #8b91a5; font-size: 12px; }
+  footer button { padding: 6px 12px; border-radius: 8px; border: 1px solid #2c303d; background: #1d2029; color: #e8eaf0; font-size: 13px; cursor: pointer; }
+  footer button:hover { background: #262a36; }
+  footer button.active { border-color: #ffb347; background: #2c2417; }
+  footer button.danger:hover { border-color: #ff6b6b; }
+  footer input[type="range"] { width: 110px; accent-color: #ffb347; }
+  footer output { min-width: 34px; color: #fff; font-variant-numeric: tabular-nums; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Powder <span>Lab</span></h1>
+    <div class="tagline">a physics sandbox — pour, burn, flood, explode</div>
+    <div class="stats">
+      <span>Particles <b id="stat-particles">0</b></span>
+      <span>FPS <b id="stat-fps">0</b></span>
+      <span>Explosions <b id="stat-booms">0</b></span>
+    </div>
+  </header>
+  <div id="middle">
+    <aside id="sidebar">
+      <h2>Materials</h2>
+      <div id="tools"></div>
+      <h2>Scenes</h2>
+      <div id="presets"></div>
+      <h2>Brush</h2>
+      <div class="group" style="display:flex;align-items:center;gap:8px;padding:0 4px;">
+        <input type="range" id="brush-size" min="1" max="12" value="4" style="flex:1;accent-color:#ffb347;">
+        <output id="brush-value">4</output>
+      </div>
+      <p style="font-size:12px;color:#8b91a5;line-height:1.5;padding:0 4px;">Paint with the mouse. Scroll to change brush size. Keys 1–0 pick a material, Space pauses, C clears.</p>
+    </aside>
+    <div id="stage">
+      <canvas id="game" aria-label="Powder Lab physics sandbox: paint sand, water, fire, lava and gunpowder and watch them interact"></canvas>
+      <div id="title">
+        <h2>Powder <span>Lab</span></h2>
+        <p>Pour sand and water, stack wood and stone, light a fuse — then flip gravity, stir up wind, and watch it all come down.</p>
+        <p class="materials">Sand · Water · Oil · Wood · Stone · Wall · Fire · Lava · Acid · Gunpowder</p>
+        <button id="start">Start playing</button>
+        <div id="title-scene"></div>
+      </div>
+      <div id="hint" class="hidden">Drag to paint · Scroll = brush size · 1–0 = material · Space = pause · C = clear</div>
+    </div>
+  </div>
+  <footer>
+    <div class="group">
+      <span class="label">Gravity</span>
+      <button data-gravity="down" class="active">↓ Down</button>
+      <button data-gravity="up">↑ Up</button>
+      <button data-gravity="left">← Left</button>
+      <button data-gravity="right">→ Right</button>
+      <input type="range" id="gravity-strength" min="0" max="2" step="0.1" value="1">
+      <output id="gravity-value">1.0×</output>
+    </div>
+    <div class="group">
+      <span class="label">Wind</span>
+      <input type="range" id="wind" min="-1" max="1" step="0.1" value="0">
+      <output id="wind-value">calm</output>
+    </div>
+    <div class="group">
+      <button id="pause">⏸ Pause</button>
+      <button id="clear" class="danger">Clear</button>
+    </div>
+    <div class="group"><span class="label">Material: <b id="material-name" style="color:#fff">Sand</b></span></div>
+  </footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
